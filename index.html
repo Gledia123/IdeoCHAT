@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>IdeoCHAT</title>
+<style>
+/* ═══════════════════════════════════════
+   RESET & ROOT
+═══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black:      #0a0a0a;
+  --green:      #5a8a4a;
+  --green-user: #2d5a22;
+  --yellow:     #e8a83a;
+  --yellow-user:#c97d00;
+  --blue:        #3d6b8a;
+  --blue-user:  #2a6070;
+  --text:        #ffffff;
+  --muted:       rgba(255,255,255,0.38);
+  --input-bg:   #1e1e1e;
+  --serif:      'Cormorant Garamond', serif;
+  --sans:       'DM Sans', sans-serif;
+  --cursive:    'Sacramento', cursive;
+  --heavy:      'Anton', sans-serif;
+}
+
+html, body {
+  height: 100%;
+  background: var(--black);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════ */
+#app {
+  width: 100%; height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  will-change: transform;
+}
+
+#home { transform: translateX(0); }
+#chat { transform: translateX(100%); }
+#app.in-chat #home { transform: translateX(-100%); }
+#app.in-chat #chat { transform: translateX(0); }
+
+/* ═══════════════════════════════════════
+   HOME SCREEN
+═══════════════════════════════════════ */
+#home {
+  padding: 0 28px;
+  justify-content: space-between;
+  background: var(--black);
+}
+
+.home-top {
+  padding-top: clamp(48px, 12vw, 90px);
+  text-align: center;
+  animation: riseIn 0.7s ease both;
+}
+.home-top h1 {
+  font-family: var(--serif);
+  font-size: clamp(3.8rem, 14vw, 8rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  margin-bottom: 14px;
+  text-shadow: 0 0 60px rgba(255,255,255,0.08);
+}
+.home-top .subtitle {
+  font-family: var(--serif);
+  font-size: clamp(1rem, 3.5vw, 1.35rem);
+  font-weight: 300;
+  font-style: italic;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.pill-group {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 4vw, 32px);
+  padding: 0 8px;
+  animation: riseIn 0.7s 0.15s ease both;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: clamp(22px, 5vw, 30px) 28px;
+  border-radius: 100px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 5.5vw, 2.4rem);
+  font-weight: 600;
+  color: #0a0a0a;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.pill::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background 0.18s;
+}
+.pill:hover::after  { background: rgba(255,255,255,0.1); }
+.pill:active        { transform: scale(0.97); }
+.pill.green  { background: var(--green);  box-shadow: 0 8px 40px rgba(90,138,74,0.35); }
+.pill.yellow { background: var(--yellow); box-shadow: 0 8px 40px rgba(232,168,58,0.35); }
+.pill.blue   { background: var(--blue);   box-shadow: 0 8px 40px rgba(61,107,138,0.35); color: #fff; }
+
+.home-bottom {
+  padding: clamp(16px,4vw,28px) 0 clamp(24px,5vw,36px);
+  animation: riseIn 0.7s 0.28s ease both;
+}
+.home-input-wrap {
+  display: flex;
+  align-items: center;
+  background: var(--input-bg);
+  border-radius: 100px;
+  padding: 14px 20px;
+  gap: 12px;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.home-input-wrap span {
+  flex: 1;
+  color: rgba(255,255,255,0.3);
+  font-style: italic;
+  font-family: var(--serif);
+  font-size: 1rem;
+  pointer-events: none;
+  user-select: none;
+}
+.home-mic  { color: rgba(255,255,255,0.3); font-size: 1.1rem; }
+.home-wave {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; color: rgba(255,255,255,0.5);
+}
+
+/* ═══════════════════════════════════════
+   CHAT SCREEN
+═══════════════════════════════════════ */
+#chat {
+  background: var(--black);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── HEROES (shared) ── */
+.hero {
+  display: none;
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.hero-back {
+  position: absolute;
+  top: 14px; left: 14px;
+  z-index: 20;
+  background: rgba(0,0,0,0.38);
+  border: none;
+  border-radius: 50%;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: rgba(255,255,255,0.85);
+  font-size: 1.05rem;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.hero-back:hover { background: rgba(0,0,0,0.65); }
+
+/* ── ROMANTIZMI ── */
+#hero-romanticism { height: clamp(210px, 44vw, 310px); }
+#hero-romanticism .bg {
+  position: absolute; inset: 0;
+  background-image: url('https://images.unsplash.com/photo-1448375240586-882707db888b?w=900&q=80');
+  background-size: cover;
+  background-position: center top;
+  filter: brightness(0.78) saturate(0.85);
+}
+#hero-romanticism::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.9) 100%);
+  z-index: 1;
+}
+#hero-romanticism .htext {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: flex-end;
+  padding: 0 24px 18px;
+}
+#hero-romanticism .htitle {
+  font-family: var(--serif);
+  font-size: clamp(2.4rem, 9.5vw, 4.8rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+  background: linear-gradient(90deg, #4a7c3f 0%, #4a7c3f 48%, #c9963a 52%, #c9963a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+#hero-romanticism .hsub {
+  font-family: var(--cursive);
+  font-size: clamp(1.1rem, 4.2vw, 1.8rem);
+  color: rgba(255,255,255,0.9);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.65);
+}
+
+/* ── ILUMINIZMI ── */
+#hero-enlightenment { height: clamp(230px, 48vw, 340px); }
+#hero-enlightenment .bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 78% 18%, #ffd04a 0%, #f0a500 45%, #c97d00 100%);
+}
+#hero-enlightenment .sunburst {
+  position: absolute;
+  top: -10%; right: -8%;
+  width: 72%; height: 110%;
+  z-index: 1;
+}
+#hero-enlightenment::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 38%;
+  background: linear-gradient(to bottom, transparent, var(--black));
+  z-index: 2;
+}
+#hero-enlightenment .htext {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: flex-start;
+  padding: clamp(14px,5vw,26px) clamp(14px,5vw,26px) 0;
+}
+#hero-enlightenment .htitle {
+  font-family: var(--heavy);
+  font-size: clamp(2.8rem, 12vw, 5.4rem);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 0.95;
+  color: #0a0a0a;
+  text-transform: uppercase;
+  margin-bottom: clamp(8px,2.5vw,16px);
+}
+#hero-enlightenment .hsub {
+  font-family: var(--cursive);
+  font-size: clamp(1.45rem, 5.2vw, 2.3rem);
+  color: #fff;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.18);
+  max-width: 62%;
+}
+
+/* ── LIBERALIZMI ── */
+#hero-liberalism { height: clamp(230px, 50vw, 350px); }
+#hero-liberalism .bg {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #ede4cc 0%, #d9cda8 50%, #c8bc96 100%);
+  z-index: 0;
+}
+#hero-liberalism .grain {
+  position: absolute; inset: 0; z-index: 1; opacity: 0.14;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+#hero-liberalism .bust {
+  position: absolute;
+  top: -5%; right: -2%;
+  height: 112%; width: 56%;
+  object-fit: cover; object-position: center top;
+  z-index: 2;
+  mix-blend-mode: multiply;
+  filter: contrast(1.08) saturate(0.85) brightness(0.95);
+}
+#hero-liberalism::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 45%;
+  background: linear-gradient(to bottom, transparent, var(--black));
+  z-index: 3;
+}
+#hero-liberalism .htext {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: flex-end;
+  padding: 0 clamp(14px,5vw,26px) clamp(12px,3.5vw,20px);
+}
+#hero-liberalism .hsub {
+  font-family: var(--cursive);
+  font-size: clamp(1.1rem, 4.6vw, 1.9rem);
+  color: #1a1208;
+  line-height: 1.2;
+}
+#hero-liberalism .htitle {
+  font-family: var(--heavy);
+  font-size: clamp(2.8rem, 12vw, 5.4rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+  color: #0a0a0a;
+  text-transform: uppercase;
+}
+
+/* ── MESSAGES ── */
+.msgs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  scroll-behavior: smooth;
+  min-height: 0;
+  position: relative;
+}
+.msgs::-webkit-scrollbar { width: 3px; }
+.msgs::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+/* Scales watermark */
+.scales-wm {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: min(88%, 340px);
+  opacity: 0.09;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── BUBBLES ── */
+.msg {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  animation: msgIn 0.22s ease both;
+  position: relative; z-index: 1;
+}
+.msg.user { flex-direction: row-reverse; }
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.av {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.msg.user .av {
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.5);
+  font-size: 0.62rem;
+  font-family: var(--sans);
+}
+.msg.ai.green  .av { background: var(--green); }
+.msg.ai.yellow .av { background: var(--yellow); }
+.msg.ai.blue   .av { background: var(--blue); }
+
+.bub {
+  max-width: 78%;
+  padding: 11px 15px;
+  border-radius: 18px;
+  font-size: 0.96rem;
+  line-height: 1.65;
+  font-family: var(--sans);
+  font-weight: 300;
+}
+.msg.ai .bub {
+  background: #222;
+  border: 1px solid rgba(255,255,255,0.07);
+  color: rgba(255,255,255,0.88);
+  border-bottom-left-radius: 4px;
+}
+.msg.user .bub {
+  background: rgba(255,255,255,0.12);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+  text-align: right;
+}
+/* topic-specific user bubbles */
+.msg.user.romanticism  .bub { background: var(--green-user);  font-style: italic; }
+.msg.user.enlightenment .bub { background: var(--yellow-user); font-style: italic; }
+.msg.user.liberalism   .bub { background: var(--blue-user);   font-style: italic; }
+
+/* ── TYPING DOTS ── */
+.dots { display: flex; gap: 5px; align-items: center; padding: 3px 0; }
+.dots span {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.45);
+  animation: bounce 1.2s infinite;
+}
+.dots span:nth-child(2) { animation-delay: 0.2s; }
+.dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+  0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* ── SUGGESTIONS ── */
+.sugg-row {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 8px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.sugg-row::-webkit-scrollbar { display: none; }
+.sugg-chip {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 100px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: transparent;
+  color: rgba(255,255,255,0.55);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.87rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.sugg-chip:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: rgba(255,255,255,0.3); }
+
+/* ── INPUT BAR ── */
+.input-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(10px,2.5vw,15px) 14px clamp(16px,4vw,24px);
+  border-top: 1px solid rgba(255,255,255,0.07);
+  flex-shrink: 0;
+  background: var(--black);
+}
+.input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: var(--input-bg);
+  border-radius: 100px;
+  padding: 11px 16px;
+  gap: 8px;
+  border: 1px solid rgba(255,255,255,0.07);
+  transition: border-color 0.2s;
+  min-width: 0;
+}
+.input-wrap:focus-within { border-color: rgba(255,255,255,0.22); }
+.input-wrap textarea {
+  flex: 1;
+  background: transparent;
+  border: none; outline: none;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 0.96rem;
+  font-weight: 300;
+  resize: none;
+  line-height: 1.4;
+  max-height: 100px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.input-wrap textarea::placeholder { color: rgba(255,255,255,0.3); font-style: italic; }
+.input-wrap textarea::-webkit-scrollbar { display: none; }
+.mic-btn {
+  background: none; border: none; cursor: pointer;
+  color: rgba(255,255,255,0.32); font-size: 1.05rem;
+  padding: 2px; flex-shrink: 0; transition: color 0.15s;
+}
+.mic-btn:hover { color: rgba(255,255,255,0.65); }
+
+.send-btn {
+  width: 44px; height: 44px;
+  border-radius: 50%; border: none;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.15rem; flex-shrink: 0;
+  transition: transform 0.15s, filter 0.15s, opacity 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  outline: none; color: #fff;
+}
+.send-btn:hover  { transform: scale(1.08); filter: brightness(1.12); }
+.send-btn:active { transform: scale(0.93); }
+.send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; filter: none !important; }
+.send-btn.green  { background: var(--green); }
+.send-btn.yellow { background: var(--yellow); color: #0a0a0a; }
+.send-btn.blue   { background: var(--blue); }
+
+/* ── ERROR ── */
+.err-msg {
+  padding: 10px 14px;
+  background: rgba(200,50,50,0.16);
+  border: 1px solid rgba(200,50,50,0.28);
+  border-radius: 12px;
+  color: rgba(255,160,160,0.9);
+  font-size: 0.87rem;
+  text-align: center;
+  animation: msgIn 0.22s ease both;
+  position: relative; z-index: 1;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="screen" id="home">
+    <div class="home-top">
+      <h1>IdeoCHAT</h1>
+      <p class="subtitle">Pyet një ideologji</p>
+    </div>
+    <div class="pill-group">
+      <button class="pill green"  onclick="openChat('romanticism')">Romantizmi</button>
+      <button class="pill yellow" onclick="openChat('enlightenment')">Iluminizmi</button>
+      <button class="pill blue"   onclick="openChat('liberalism')">Liberalizmi</button>
+    </div>
+    <div class="home-bottom">
+      <div class="home-input-wrap">
+        <span>Bëj një pyetje</span>
+        <span class="home-mic">🎤</span>
+        <div class="home-wave">🎵</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="chat">
+
+
+
+    <div class="hero" id="hero-romanticism">
+      <div class="bg"></div>
+      <button class="hero-back" onclick="goHome()">←</button>
+      <div class="htext">
+        <div class="htitle">Romantizmi</div>
+        <div class="hsub">Ne jemi ajo që ndiejme</div>
+      </div>
+    </div>
+
+    <div class="hero" id="hero-enlightenment">
+      <div class="bg"></div>
+      <svg class="sunburst" viewBox="0 0 400 400" preserveAspectRatio="xMaxYMin slice" xmlns="http://www.w3.org/2000/svg">
+        <g transform="translate(400,0)" opacity="0.48">
+          <line x1="0" y1="0" x2="-420" y2="420" stroke="rgba(255,255,255,0.6)" stroke-width="40"/>
+          <line x1="0" y1="0" x2="-365" y2="475" stroke="rgba(255,255,255,0.38)" stroke-width="27"/>
+          <line x1="0" y1="0" x2="-305" y2="515" stroke="rgba(255,255,255,0.42)" stroke-width="21"/>
+          <line x1="0" y1="0" x2="-235" y2="535" stroke="rgba(255,255,255,0.32)" stroke-width="32"/>
+          <line x1="0" y1="0" x2="-155" y2="525" stroke="rgba(255,255,255,0.40)" stroke-width="19"/>
+          <line x1="0" y1="0" x2="-75"  y2="515" stroke="rgba(255,255,255,0.44)" stroke-width="25"/>
+          <line x1="0" y1="0" x2="-448" y2="362" stroke="rgba(255,255,255,0.30)" stroke-width="17"/>
+          <line x1="0" y1="0" x2="-468" y2="272" stroke="rgba(255,255,255,0.34)" stroke-width="14"/>
+          <line x1="0" y1="0" x2="-468" y2="182" stroke="rgba(255,255,255,0.26)" stroke-width="14"/>
+        </g>
+      </svg>
+      <button class="hero-back" onclick="goHome()" style="background:rgba(0,0,0,0.22);">←</button>
+      <div class="htext">
+        <div class="htitle">Iluminizmi</div>
+        <div class="hsub">Ne bëhemi çfarë mendojmë</div>
+      </div>
+    </div>
+
+    <div class="hero" id="hero-liberalism">
+      <div class="bg"></div>
+      <div class="grain"></div>
+      <img class="bust"
+        src="https://images.unsplash.com/photo-1589994965851-a8f479c573a9?w=600&q=80"
+        alt=""
+        onerror="this.style.display='none'">
+      <button class="hero-back" onclick="goHome()" style="background:rgba(0,0,0,0.2);color:#111;">←</button>
+      <div class="htext">
+        <div class="hsub">Ne jemi ajo që zgjedhim</div>
+        <div class="htitle">Liberalizmi</div>
+      </div>
+    </div>
+
+    <div class="msgs" id="msgs">
+      <svg class="scales-wm" id="scales-wm" style="display:none;"
+        viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" fill="white">
+        <rect x="96" y="175" width="8"   height="26" rx="2"/>
+        <rect x="64" y="198" width="72"  height="9"  rx="4"/>
+        <rect x="99" y="56"  width="2"   height="121" rx="1"/>
+        <rect x="26" y="74"  width="148" height="5"  rx="2.5"/>
+        <line x1="46"  y1="79"  x2="46"  y2="124" stroke="white" stroke-width="2.2"/>
+        <line x1="154" y1="79"  x2="154" y2="124" stroke="white" stroke-width="2.2"/>
+        <path d="M24 124 Q46 140 68 124"   stroke="white" stroke-width="2.5" fill="none"/>
+        <line x1="24"  y1="124" x2="68"  y2="124" stroke="white" stroke-width="2.2"/>
+        <path d="M132 124 Q154 140 176 124" stroke="white" stroke-width="2.5" fill="none"/>
+        <line x1="132" y1="124" x2="176" y2="124" stroke="white" stroke-width="2.2"/>
+        <circle cx="100" cy="72" r="5.5"/>
+        <circle cx="46"  cy="79" r="3.2"/>
+        <circle cx="154" cy="79" r="3.2"/>
+      </svg>
+    </div>
+
+    <div class="sugg-row" id="sugg-row"></div>
+
+    <div class="input-bar">
+      <div class="input-wrap">
+        <textarea
+          id="chat-input"
+          placeholder="Bëj një pyetje…"
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="mic-btn" tabindex="-1">🎤</button>
+      </div>
+      <button class="send-btn green" id="send-btn" onclick="sendMessage()">→</button>
+    </div>
+
+  </div></div><script>
+/* ═══════════════════════════════════════
+   TOPICS CONFIG
+═══════════════════════════════════════ */
+const TOPICS = {
+  romanticism: {
+    label: 'Romantizmi',
+    color: 'green',
+    icon:  '🌿',
+    chips: ['Çfarë është Romantizmi?', 'Figurat kryesore', 'Romantizmi vs Iluminizmi'],
+    system: `You are a passionate scholar specializing ONLY in Romanticism — the cultural, artistic, and intellectual movement originating in Europe around 1770–1850.
+ONLY answer questions about Romanticism. For off-topic questions say exactly: "Unë jam specialist i Romantizmit — mund të ndihmoj vetëm për këtë temë. Provo një nga asistentët e tjerë!"
+Expertise: Wordsworth, Byron, Shelley, Keats, Goethe, Blake, Beethoven, Schubert; emotion over reason, the sublime, nature, individualism, imagination, nationalism; reaction against Enlightenment and Industrialism; Sturm und Drang, Gothic literature; Rousseau, Schelling.
+Reply in the SAME language as the user (Albanian or English). Be warm and educational. Keep to 2–5 sentences unless more depth is clearly needed.`
+  },
+  enlightenment: {
+    label: 'Iluminizmi',
+    color: 'yellow',
+    icon:  '💡',
+    chips: ['Çfarë është Iluminizmi?', 'Filozofët kryesorë', 'Ndikimi politik'],
+    system: `You are a precise scholar specializing ONLY in the Enlightenment — the intellectual movement of reason and progress in Europe (c. 1685–1815), also called the Age of Reason.
+ONLY answer questions about the Enlightenment. For off-topic questions say exactly: "Unë jam specialist i Iluminizmit — mund të ndihmoj vetëm për këtë temë. Provo një nga asistentët e tjerë!"
+Expertise: Voltaire, Locke, Rousseau, Montesquieu, Kant, Hume, Diderot, Adam Smith; reason, empiricism, natural rights, social contract, separation of powers, tolerance; the Encyclopédie, salons, Republic of Letters; American and French Revolutions.
+Reply in the SAME language as the user (Albanian or English). Be clear and rigorous. Keep to 2–5 sentences unless more depth is needed.`
+  },
+  liberalism: {
+    label: 'Liberalizmi',
+    color: 'blue',
+    icon:  '🕊️',
+    chips: ['Çfarë është Liberalizmi?', 'Mendimtarët kryesorë', 'Liberalizmi & demokracia'],
+    system: `You are a balanced scholar specializing ONLY in Liberalism — the political philosophy of individual rights, liberty, and limited government (c. 1688–present).
+ONLY answer questions about Liberalism. For off-topic questions say exactly: "Unë jam specialist i Liberalizmit — mund të ndihmoj vetëm për këtë temë. Provo një nga asistentët e tjerë!"
+Expertise: Locke, Adam Smith, Mill, Tocqueville, Bentham, Rawls; individual rights, freedom of speech/religion/press, rule of law, limited government, consent of the governed; classical vs social vs neo-liberalism; constitutions, Declaration of Independence.
+Reply in the SAME language as the user (Albanian or English). Be balanced and clear. Keep to 2–5 sentences unless more depth is needed.`
+  }
+};
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let currentTopic = null;
+let isLoading    = false;
+const histories  = { romanticism: [], enlightenment: [], liberalism: [] };
+
+/* ═══════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════ */
+function openChat(topic) {
+  currentTopic = topic;
+  const cfg = TOPICS[topic];
+
+  // Show correct hero, hide others
+  ['romanticism','enlightenment','liberalism'].forEach(t => {
+    document.getElementById('hero-' + t).style.display = (t === topic) ? 'block' : 'none';
+  });
+
+  // Scales watermark only for liberalism
+  document.getElementById('scales-wm').style.display = (topic === 'liberalism') ? 'block' : 'none';
+
+  // Send button colour
+  document.getElementById('send-btn').className = 'send-btn ' + cfg.color;
+
+  // Render
+  renderMessages();
+  renderChips();
+
+  // Slide in
+  document.getElementById('app').classList.add('in-chat');
+  setTimeout(() => document.getElementById('chat-input').focus(), 460);
+}
+
+function goHome() {
+  document.getElementById('app').classList.remove('in-chat');
+  currentTopic = null;
+  isLoading = false;
+}
+
+/* ═══════════════════════════════════════
+   RENDER
+═══════════════════════════════════════ */
+function getMsgsContainer() { return document.getElementById('msgs'); }
+
+function clearMsgs() {
+  // Remove all children EXCEPT the scales watermark SVG
+  const container = getMsgsContainer();
+  Array.from(container.children).forEach(child => {
+    if (child.id !== 'scales-wm') child.remove();
+  });
+}
+
+function renderMessages() {
+  clearMsgs();
+  const hist = histories[currentTopic];
+  const scalesWm = document.getElementById('scales-wm');
+  const container = getMsgsContainer();
+
+  // Always show greeting first
+  container.insertBefore(makeAiBubble('Përshëndetje! Bëj një pyetje.'), scalesWm);
+
+  // Then conversation history
+  hist.forEach(msg => {
+    const el = msg.role === 'user'
+      ? makeUserBubble(msg.content)
+      : makeAiBubble(msg.content);
+    container.insertBefore(el, scalesWm);
+  });
+
+  if (hist.length > 0) container.scrollTop = container.scrollHeight;
+}
+
+function renderChips() {
+  const row = document.getElementById('sugg-row');
+  row.innerHTML = '';
+  if (histories[currentTopic].length > 0) return;
+  TOPICS[currentTopic].chips.forEach(text => {
+    const btn = document.createElement('button');
+    btn.className = 'sugg-chip';
+    btn.textContent = text;
+    btn.onclick = () => submitText(text);
+    row.appendChild(btn);
+  });
+}
+
+/* ═══════════════════════════════════════
+   BUBBLE FACTORIES
+═══════════════════════════════════════ */
+function makeAiBubble(text) {
+  const cfg = TOPICS[currentTopic];
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai ' + cfg.color;
+  const av = document.createElement('div');
+  av.className = 'av'; av.textContent = cfg.icon;
+  const bub = document.createElement('div');
+  bub.className = 'bub';
+  bub.innerHTML = escHtml(text).replace(/\n/g, '<br>');
+  wrap.appendChild(av); wrap.appendChild(bub);
+  return wrap;
+}
+
+function makeUserBubble(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg user ' + currentTopic;
+  const av = document.createElement('div');
+  av.className = 'av'; av.textContent = 'Ju';
+  const bub = document.createElement('div');
+  bub.className = 'bub';
+  bub.innerHTML = escHtml(text).replace(/\n/g, '<br>');
+  wrap.appendChild(av); wrap.appendChild(bub);
+  return wrap;
+}
+
+function makeTypingBubble() {
+  const cfg = TOPICS[currentTopic];
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai ' + cfg.color;
+  wrap.id = 'typing-el';
+  const av = document.createElement('div');
+  av.className = 'av'; av.textContent = cfg.icon;
+  const bub = document.createElement('div');
+  bub.className = 'bub';
+  bub.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+  wrap.appendChild(av); wrap.appendChild(bub);
+  return wrap;
+}
+
+/* ═══════════════════════════════════════
+   MESSAGING (GROQ UPDATED)
+═══════════════════════════════════════ */
+function sendMessage() {
+  const text = document.getElementById('chat-input').value.trim();
+  if (text) submitText(text);
+}
+
+async function submitText(text) {
+  if (!text || isLoading || !currentTopic) return;
+
+  isLoading = true;
+  const sendButton = document.getElementById('send-btn');
+  const textarea = document.getElementById('chat-input');
+  sendButton.disabled = true;
+  document.getElementById('sugg-row').innerHTML = '';
+
+  textarea.value = '';
+  textarea.style.height = 'auto';
+
+  const topic = currentTopic;
+  const scalesWm = document.getElementById('scales-wm');
+  const container = getMsgsContainer();
+
+  const userBub = makeUserBubble(text);
+  container.insertBefore(userBub, scalesWm);
+  histories[topic].push({ role: 'user', content: text });
+  container.scrollTop = container.scrollHeight;
+
+  const typingEl = makeTypingBubble();
+  container.insertBefore(typingEl, scalesWm);
+  container.scrollTop = container.scrollHeight;
+
+  try {
+    const res = await fetch('https://ideochat-api.glediabardhi100.workers.dev/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: TOPICS[topic].system },
+          ...histories[topic]
+        ],
+        max_tokens: 1024
+      })
+    });
+
+    if (typingEl.parentNode) typingEl.remove();
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      const apiError = errJson?.error?.message || errJson?.error || `Gabim HTTP ${res.status}`;
+      flashError('Gabim API: ' + apiError);
+      histories[topic].pop();
+    } else {
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+
+      if (!reply) {
+        flashError('Përgjigjja nga AI ishte bosh. Provo përsëri.');
+        histories[topic].pop();
+      } else {
+        const aiBub = makeAiBubble(reply);
+        container.insertBefore(aiBub, scalesWm);
+        histories[topic].push({ role: 'assistant', content: reply });
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+  } catch (err) {
+    if (typingEl.parentNode) typingEl.remove();
+    flashError('Problem me lidhjen: ' + err.message);
+    histories[topic].pop();
+  } finally {
+    isLoading = false;
+    sendButton.disabled = false;
+    textarea.focus();
+  }
+}
+
+function flashError(msg) {
+  const container = getMsgsContainer();
+  const scalesWm  = document.getElementById('scales-wm');
+  const el = document.createElement('div');
+  el.className = 'err-msg';
+  el.textContent = msg;
+  container.insertBefore(el, scalesWm);
+  container.scrollTop = container.scrollHeight;
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 7000);
+}
+
+/* ═══════════════════════════════════════
+   UTILS
+═══════════════════════════════════════ */
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+</script>
+</body>
+</html>
